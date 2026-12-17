@@ -39,6 +39,8 @@ function moteurOcr(): Plugin {
 // Sur GitHub Pages l'appli est servie sous /<nom-du-depot>/ :
 // le workflow de déploiement passe ce chemin via VITE_BASE.
 const base = process.env.VITE_BASE ?? '/'
+/** Construction pour l'appli Android : pas de service worker (Capacitor sert déjà les fichiers en local). */
+const apk = process.env.CAPACITOR === '1'
 
 export default defineConfig({
   base,
@@ -48,6 +50,7 @@ export default defineConfig({
     vue(),
     moteurOcr(),
     VitePWA({
+      disable: apk,
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png', 'icons/*.svg'],
       manifest: {

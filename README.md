@@ -1,6 +1,6 @@
 # Œnoleptica
 
-*Œnologie + organoleptique.* Ta cave à vin sur Android : une application web installable qui marche hors ligne.
+*Œnologie + organoleptique.* Ta cave à vin sur Android : une appli Android (APK) et, avec le même code, une application web installable. Les deux marchent hors ligne.
 Elle utilise la **même base SQLite** (mêmes tables, mêmes triggers) que l'appli desktop Python.
 
 ## Stack
@@ -9,6 +9,7 @@ Elle utilise la **même base SQLite** (mêmes tables, mêmes triggers) que l'app
 |---|---|
 | Interface | Vue 3 (Composition API) + TypeScript |
 | Build / PWA | Vite + vite-plugin-pwa (Workbox) |
+| Appli Android | Capacitor (APK compilé par GitHub Actions) + plugin natif `natif/DossierCavePlugin.java` |
 | Lecture d'étiquette | Tesseract (`tesseract.js`, français), sur le téléphone, fichiers servis par l'appli dans `/ocr/` |
 | Base | SQLite WASM officiel (`@sqlite.org/sqlite-wasm`) dans un Web Worker, stockage OPFS « SAHPool » |
 | État | Pinia |
@@ -38,6 +39,18 @@ npm run dev        # http://localhost:5173
 npm test           # tests de la couche base
 npm run build      # vérification des types + build dans dist/
 ```
+
+## Appli Android (APK)
+
+- `natif/` : le plugin natif du dossier local, les icônes et `preparer-android.mjs`. Le dossier `android/` n'est
+  pas versionné : le workflow `.github/workflows/apk.yml` le recrée à chaque compilation (`npx cap add android`,
+  puis `node natif/preparer-android.mjs`).
+- Chaque push sur `main` compile l'APK signé, le range dans `livrables/Oenoleptica-<version>.apk` (en ne gardant
+  que le dernier) et crée une Release.
+- **Signature** : la clé est dans le secret GitHub `OENO_KEYSTORE` (fichier `.keystore` en base64). Elle ne doit
+  jamais être perdue : sans elle, un nouvel APK ne s'installe plus par-dessus l'ancien.
+- **Dossier local** : choisi une fois avec le sélecteur d'Android, l'autorisation est permanente.
+- Une nouvelle version : changer `version` dans `package.json`, ajouter sa section dans `CHANGELOG.md`, pousser.
 
 ## Mise en ligne sur GitHub Pages
 
@@ -89,6 +102,9 @@ npm run build      # vérification des types + build dans dist/
 - **Statistiques** (onglet de l'accueil) : bouteilles en cave par couleur, appellation, département, et
   maturité d'après la fenêtre de garde du moteur de profil.
 - Police de l'écran de lancement : Cormorant Garamond (licence OFL, `public/fonts/OFL.txt`).
+- **Navigation** : glisser vers la gauche depuis l'accueil ouvre les Vignerons, vers la droite le Profil (et
+  l'inverse pour revenir). Le + vert ouvre des bulles : Ajouter un vin, Dégustation (et Vigneron sur l'écran
+  des vignerons).
 - **Photo d'étiquette** (icône appareil photo dans « Ajouter une bouteille ») : la photo est réduite, passée en
   niveaux de gris puis lue par Tesseract **sur le téléphone** (aucune image envoyée). Le moteur (≈ 5 Mo) se
   télécharge au premier usage puis reste en cache. Le texte lu est comparé aux vins de la cave ouverte et du
