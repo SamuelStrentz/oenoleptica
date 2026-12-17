@@ -1,0 +1,90 @@
+name: APK Android
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['livrables/**', '**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      OENO_MOT_DE_PASSE: cave-oenoleptica
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Le SDK Android est déjà installé sur les machines GitHub : on accepte juste les licences.
+      - name: Licences Android
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Dépendances
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      - name: Build de l'interface
+        run: npm run build:apk
+
+      - name: Projet Android
+        run: |
+          npx cap add android
+          node natif/preparer-android.mjs
+
+      - name: Clé de signature
+        env:
+          OENO_KEYSTORE: ${{ secrets.OENO_KEYSTORE }}
+        run: |
+          if [ -z "$OENO_KEYSTORE" ]; then
+            echo "::error::Secret OENO_KEYSTORE absent : Settings > Secrets and variables > Actions > New repository secret."
+            exit 1
+          fi
+          echo "$OENO_KEYSTORE" | base64 -d > android/app/oenoleptica.keystore
+
+      - name: Compilation de l'APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Rangement dans livrables/
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p livrables
+          rm -f livrables/*.apk
+          cp android/app/build/outputs/apk/release/app-release.apk "livrables/Oenoleptica-$VERSION.apk"
+
+      - name: Commit du livrable
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A livrables
+          git diff --cached --quiet || (git commit -m "APK Œnoleptica ${VERSION} [skip ci]" && git push)
+
+      - name: Release GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: Œnoleptica ${{ env.VERSION }}
+          body: Détail des changements dans CHANGELOG.md.
+          files: livrables/Oenoleptica-${{ env.VERSION }}.apk
+          make_latest: true
