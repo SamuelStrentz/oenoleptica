@@ -1,131 +1,105 @@
 <script setup lang="ts">
 /**
  * Bouton central vert.
- *  - Tap court            : ajouter une bouteille (ou un vigneron, sur la page Vignerons).
- *  - Appui long + glisser : menu en croix —
- *      ← Vignerons   ↑ Déguster (fiche de dégustation)   → Profil   ↓ Accueil
- *    On relâche sur une direction pour y aller, au centre pour annuler.
- *    Glisser franchement sans attendre ouvre aussi le menu.
+ *  - Tap : ouvre deux bulles au-dessus du bouton, « Ajouter un vin » et
+ *    « Dégustation » (plus « Vigneron » sur la page des vignerons).
+ *  - Un tap ailleurs, sur le bouton lui-même ou le bouton retour d'Android
+ *    referme les bulles.
+ * La navigation entre l'accueil, les vignerons et le profil se fait par
+ * glissement horizontal (voir composables/useGlisserEcrans.ts).
  */
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icone, { type CHEMINS } from './Icone.vue'
 import { vibrer } from '@/stores/ui'
+import { apresPanneau, retourHistorique } from '@/utils/panneaux'
 
-type Direction = 'gauche' | 'haut' | 'droite' | 'bas'
-
-const ACTIONS: Record<Direction, { libelle: string; icone: keyof typeof CHEMINS; route: string }> = {
-  gauche: { libelle: 'Vignerons', icone: 'vigneron', route: '/vignerons' },
-  haut: { libelle: 'Déguster', icone: 'verre', route: '/degustation' },
-  droite: { libelle: 'Profil', icone: 'profil', route: '/profil' },
-  bas: { libelle: 'Accueil', icone: 'maison', route: '/' },
+interface Bulle {
+  libelle: string
+  icone: keyof typeof CHEMINS
+  route: string
 }
-const ORDRE: Direction[] = ['haut', 'gauche', 'droite', 'bas']
 
-const DELAI_APPUI_LONG = 320 // ms
-const SEUIL_GLISSE = 26 // px : au-delà, le menu s'ouvre sans attendre
-const SEUIL_CIBLE = 34 // px : distance minimale pour viser une direction
+const VIN: Bulle = { libelle: 'Ajouter un vin', icone: 'bouteille', route: '/ajout' }
+const DEGUSTATION: Bulle = { libelle: 'Dégustation', icone: 'verre', route: '/degustation' }
+const VIGNERON: Bulle = { libelle: 'Vigneron', icone: 'vigneron', route: '/vignerons/nouveau' }
 
 const router = useRouter()
 const route = useRoute()
-const appuye = ref(false)
 const ouvert = ref(false)
-const cible = ref<Direction | null>(null)
-let depart = { x: 0, y: 0 }
-let minuteur: ReturnType<typeof setTimeout> | undefined
 
 const visible = computed(() => !route.meta.formulaire)
-/** Tap court : nouveau vigneron sur la page des vignerons, sinon nouvelle bouteille. */
-const cibleTap = computed(() => (route.path === '/vignerons' ? '/vignerons/nouveau' : '/ajout'))
-const libelleTap = computed(() => (route.path === '/vignerons' ? 'Ajouter un vigneron' : 'Ajouter une bouteille'))
+const bulles = computed<Bulle[]>(() => (route.path === '/vignerons' ? [VIN, VIGNERON, DEGUSTATION] : [VIN, DEGUSTATION]))
 
-const consigne = computed(() => (cible.value ? ACTIONS[cible.value].libelle : 'Glisse vers une action'))
+/** Le bouton retour d'Android referme les bulles : on ajoute une entrée d'historique. */
+function surRetour() {
+  if (ouvert.value) ouvert.value = false
+}
 
 function ouvrir() {
-  if (ouvert.value) return
   ouvert.value = true
-  vibrer(18)
+  vibrer(12)
+  history.pushState({ ...history.state, bulles: true }, '')
+  window.addEventListener('popstate', surRetour, { once: true })
 }
 
-function surAppui(e: PointerEvent) {
-  if (e.pointerType === 'mouse' && e.button !== 0) return
-  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  depart = { x: e.clientX, y: e.clientY }
-  appuye.value = true
-  minuteur = setTimeout(ouvrir, DELAI_APPUI_LONG)
-}
-
-function surDeplacement(e: PointerEvent) {
-  if (!appuye.value) return
-  const dx = e.clientX - depart.x
-  const dy = e.clientY - depart.y
-  const distance = Math.hypot(dx, dy)
-  if (!ouvert.value) {
-    if (distance < SEUIL_GLISSE) return
-    clearTimeout(minuteur)
-    ouvrir()
-  }
-  const nouvelle: Direction | null =
-    distance < SEUIL_CIBLE ? null : Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'gauche' : 'droite') : dy < 0 ? 'haut' : 'bas'
-  if (nouvelle !== cible.value) {
-    cible.value = nouvelle
-    if (nouvelle) vibrer(8)
-  }
-}
-
-function surRelache() {
-  clearTimeout(minuteur)
-  const etaitOuvert = ouvert.value
-  const choix = cible.value
-  reinitialiser()
-  if (!etaitOuvert) aller(cibleTap.value)
-  else if (choix) aller(ACTIONS[choix].route)
-}
-
-function reinitialiser() {
-  clearTimeout(minuteur)
-  appuye.value = false
+/** Referme les bulles et retire l'entrée d'historique ajoutée à l'ouverture. */
+function fermer() {
+  if (!ouvert.value) return
   ouvert.value = false
-  cible.value = null
+  window.removeEventListener('popstate', surRetour)
+  retourHistorique()
 }
 
-function aller(chemin: string) {
-  if (route.path !== chemin) router.push(chemin)
+function basculer() {
+  if (ouvert.value) fermer()
+  else ouvrir()
 }
 
-onBeforeUnmount(() => clearTimeout(minuteur))
+async function choisir(b: Bulle) {
+  fermer()
+  await apresPanneau()
+  if (route.path !== b.route) router.push(b.route)
+}
+
+// Changement d'écran (glissement, lien…) : les bulles se ferment
+watch(() => route.fullPath, () => {
+  if (ouvert.value) {
+    ouvert.value = false
+    window.removeEventListener('popstate', surRetour)
+  }
+})
+
+onBeforeUnmount(() => window.removeEventListener('popstate', surRetour))
 </script>
 
 <template>
   <Transition name="voile">
-    <div v-if="ouvert" class="voile" aria-hidden="true">
-      <div class="radial">
-        <div class="moyeu" :class="{ actif: cible }">{{ consigne }}</div>
-        <div
-          v-for="d in ORDRE"
-          :key="d"
-          class="satellite"
-          :class="[d, { actif: cible === d }]"
-        >
-          <span class="rond"><Icone :nom="ACTIONS[d].icone" :taille="26" /></span>
-          <span class="etiquette">{{ ACTIONS[d].libelle }}</span>
-        </div>
-      </div>
-    </div>
+    <div v-if="ouvert" class="voile" @click="fermer" />
   </Transition>
+
+  <div v-if="ouvert" class="bulles" :class="`n${bulles.length}`">
+    <button
+      v-for="(b, i) in bulles"
+      :key="b.route"
+      type="button"
+      class="bulle"
+      :style="{ '--i': i }"
+      @click="choisir(b)"
+    >
+      <span class="rond"><Icone :nom="b.icone" :taille="24" /></span>
+      <span class="etiquette">{{ b.libelle }}</span>
+    </button>
+  </div>
 
   <button
     v-show="visible"
     class="fab"
-    :class="{ appuye, ouvert }"
-    :aria-label="`${libelleTap} (appui long : autres actions)`"
-    @pointerdown="surAppui"
-    @pointermove="surDeplacement"
-    @pointerup="surRelache"
-    @pointercancel="reinitialiser"
+    :class="{ ouvert }"
+    :aria-label="ouvert ? 'Fermer' : 'Ajouter'"
+    :aria-expanded="ouvert"
+    @click="basculer"
     @contextmenu.prevent
-    @keydown.enter.prevent="aller(cibleTap)"
-    @keydown.space.prevent="aller(cibleTap)"
   >
     <Icone nom="plus" :taille="32" />
   </button>
@@ -146,121 +120,93 @@ onBeforeUnmount(() => clearTimeout(minuteur))
   color: #fff;
   box-shadow: 0 6px 18px rgb(46 158 91 / 45%), 0 2px 4px rgb(0 0 0 / 12%);
   z-index: 60;
-  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  transition: transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1), background 0.15s;
+  transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1), background 0.15s;
 }
-.fab.appuye {
-  transform: scale(0.9);
+.fab:active {
   background: var(--vert-fonce);
 }
 .fab.ouvert {
-  transform: scale(0.82) rotate(45deg);
+  transform: rotate(45deg);
+  background: var(--vert-fonce);
 }
 
-/* Voile + menu en croix, au-dessus du bouton */
 .voile {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgb(43 35 38 / 50%);
-  backdrop-filter: blur(3px);
-  pointer-events: none;
+  background: rgb(43 35 38 / 35%);
+  backdrop-filter: blur(2px);
 }
-.radial {
-  --rayon-croix: 92px;
-  position: absolute;
+
+/* Bulles en arc au-dessus du bouton */
+.bulles {
+  position: fixed;
   left: 50%;
-  bottom: calc(var(--bas-sur) + 20px + 34px + 196px);
+  bottom: calc(var(--bas-sur) + 20px + 34px);
   width: 0;
   height: 0;
+  z-index: 55;
 }
-.moyeu {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform: translate(-50%, -50%);
-  width: 104px;
-  height: 104px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  text-align: center;
-  padding: 12px;
-  font-size: 0.8rem;
-  line-height: 1.2;
-  color: #fff;
-  border: 2px dashed rgb(255 255 255 / 45%);
-  transition: all 0.15s;
-}
-.moyeu.actif {
-  border-style: solid;
-  border-color: rgb(255 255 255 / 85%);
-  font-weight: 700;
-}
-.satellite {
+.bulle {
+  --x: 0px;
+  --y: -104px;
   position: absolute;
   left: 0;
   top: 0;
   display: grid;
   justify-items: center;
   gap: 6px;
-  animation: sortir 0.22s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y)));
+  animation: sortir 0.24s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation-delay: calc(var(--i) * 40ms);
 }
-.satellite.haut {
-  --x: 0px;
-  --y: calc(-1 * var(--rayon-croix) - 28px);
+.n2 .bulle:nth-child(1) {
+  --x: -62px;
 }
-.satellite.bas {
-  --x: 0px;
-  --y: calc(var(--rayon-croix) + 28px);
+.n2 .bulle:nth-child(2) {
+  --x: 62px;
 }
-.satellite.gauche {
-  --x: calc(-1 * var(--rayon-croix) - 26px);
-  --y: 0px;
+.n3 .bulle:nth-child(1) {
+  --x: -96px;
+  --y: -80px;
 }
-.satellite.droite {
-  --x: calc(var(--rayon-croix) + 26px);
-  --y: 0px;
+.n3 .bulle:nth-child(2) {
+  --y: -126px;
 }
-.satellite {
-  transform: translate(calc(-50% + var(--x)), calc(-30px + var(--y)));
+.n3 .bulle:nth-child(3) {
+  --x: 96px;
+  --y: -80px;
 }
 .rond {
-  width: 60px;
-  height: 60px;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
   background: var(--carte);
   color: var(--bordeaux);
   display: grid;
   place-items: center;
   box-shadow: var(--ombre-forte);
-  transition: transform 0.15s, background 0.15s, color 0.15s;
+  transition: transform 0.12s;
+}
+.bulle:active .rond {
+  transform: scale(0.92);
+  background: var(--vert);
+  color: #fff;
 }
 .etiquette {
   color: #fff;
   font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 40%);
-}
-.satellite.bas .etiquette {
-  /* sous le cercle il y a le bouton : l'étiquette passe à droite */
-  position: absolute;
-  left: calc(100% + 10px);
-  top: 20px;
-}
-.satellite.actif .rond {
-  background: var(--vert);
-  color: #fff;
-  transform: scale(1.18);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 45%);
 }
 @keyframes sortir {
   from {
     opacity: 0;
-    transform: translate(-50%, -30px) scale(0.4);
+    transform: translate(-50%, -50%) scale(0.4);
   }
 }
 .voile-enter-active,

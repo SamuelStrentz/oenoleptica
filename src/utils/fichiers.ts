@@ -1,5 +1,27 @@
+import { natif } from '@/services/plateforme'
+
+/**
+ * Dans l'appli Android : fichier écrit dans le cache de l'appli puis menu de
+ * partage natif (le partage web et les téléchargements n'existent pas dans la
+ * vue web de l'APK).
+ */
+async function partagerNatif(blob: Blob, nom: string, titre: string): Promise<void> {
+  const [{ Filesystem, Directory }, { Share }, { versBase64 }] = await Promise.all([
+    import('@capacitor/filesystem'), import('@capacitor/share'), import('@/services/dossier-natif'),
+  ])
+  const { uri } = await Filesystem.writeFile({
+    path: nom, directory: Directory.Cache, data: versBase64(new Uint8Array(await blob.arrayBuffer())),
+  })
+  try {
+    await Share.share({ title: titre, files: [uri] })
+  } catch (e) {
+    if (!/cancel/i.test((e as Error).message)) throw e
+  }
+}
+
 /** Partage (Android) ou téléchargement d'un fichier généré par l'appli. */
 export async function partagerOuTelecharger(blob: Blob, nom: string, titre: string): Promise<void> {
+  if (natif) return partagerNatif(blob, nom, titre)
   const fichier = new File([blob], nom, { type: blob.type })
   if (navigator.canShare?.({ files: [fichier] })) {
     try {

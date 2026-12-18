@@ -6,10 +6,15 @@
  * chaque cave (« <nom de la cave>.db »). La base de travail reste dans le
  * stockage interne (OPFS), plus rapide et fiable : le dossier en est le miroir.
  *
- * Le « handle » du dossier est gardé dans IndexedDB pour être retrouvé au
- * prochain lancement. Android peut redemander l'autorisation : il faut alors
- * un geste de l'utilisateur (bouton « Autoriser »).
+ * Deux mises en œuvre :
+ * - appli Android (APK) : plugin natif DossierCave, autorisation permanente,
+ *   jamais redemandée ;
+ * - PWA (navigateur) : API File System Access ; le « handle » du dossier est
+ *   gardé dans IndexedDB, mais Chrome Android redemande l'autorisation à chaque
+ *   lancement (bouton « Autoriser »).
  */
+import { natif } from './plateforme'
+import * as N from './dossier-natif'
 
 export type EtatDossier = 'non-supporte' | 'aucun' | 'a-autoriser' | 'pret'
 
@@ -24,7 +29,7 @@ const BASE_IDB = 'oenoleptica'
 const TABLE_IDB = 'reglages'
 const CLE_HANDLE = 'dossier'
 
-export const dossierSupporte = (): boolean => typeof window !== 'undefined' && 'showDirectoryPicker' in window
+export const dossierSupporte = (): boolean => natif || (typeof window !== 'undefined' && 'showDirectoryPicker' in window)
 
 // ------------------------------------------------- IndexedDB (mini-helper)
 function ouvrirIdb(): Promise<IDBDatabase> {
@@ -54,6 +59,7 @@ let racine: FileSystemDirectoryHandle | null = null
 
 /** Retrouve le dossier choisi lors d'un lancement précédent. */
 export async function chargerDossier(): Promise<EtatDossier> {
+  if (natif) return N.charger()
   if (!dossierSupporte()) return 'non-supporte'
   try {
     racine = (await idb<FileSystemDirectoryHandle | undefined>('readonly', (t) => t.get(CLE_HANDLE))) ?? null
@@ -64,6 +70,7 @@ export async function chargerDossier(): Promise<EtatDossier> {
 }
 
 export async function etat(): Promise<EtatDossier> {
+  if (natif) return N.etat()
   if (!dossierSupporte()) return 'non-supporte'
   if (!racine) return 'aucun'
   try {
@@ -73,10 +80,11 @@ export async function etat(): Promise<EtatDossier> {
   }
 }
 
-export const nomDossier = (): string | null => racine?.name ?? null
+export const nomDossier = (): string | null => (natif ? N.nom() : (racine?.name ?? null))
 
 /** Ouvre le sélecteur de dossier Android (doit suivre un geste de l'utilisateur). */
 export async function choisirDossier(): Promise<EtatDossier> {
+  if (natif) return N.choisir()
   const d = await window.showDirectoryPicker!({ id: 'oenoleptica', mode: 'readwrite', startIn: 'documents' })
   await d.getDirectoryHandle(SOUS_DOSSIER, { create: true }) // vérifie aussi le droit d'écriture
   racine = d
@@ -86,12 +94,14 @@ export async function choisirDossier(): Promise<EtatDossier> {
 
 /** Redemande l'autorisation sur le dossier déjà choisi (geste de l'utilisateur requis). */
 export async function autoriser(): Promise<EtatDossier> {
+  if (natif) return N.choisir()
   if (!racine) return 'aucun'
   await racine.requestPermission({ mode: 'readwrite' })
   return etat()
 }
 
 export async function oublierDossier(): Promise<void> {
+  if (natif) return N.oublier()
   racine = null
   await idb('readwrite', (t) => t.delete(CLE_HANDLE))
 }
@@ -105,6 +115,7 @@ const nomFichierCave = (nomCave: string) => `${nomCave.replace(/[\\/:*?"<>|]/g, 
 
 /** Les caves (.db) présentes dans <dossier>/db. */
 export async function listerFichiers(): Promise<FichierDossier[]> {
+  if (natif) return N.lister()
   const dossier = await dossierDb()
   const fichiers: FichierDossier[] = []
   for await (const entree of dossier.values()) {
@@ -117,6 +128,7 @@ export async function listerFichiers(): Promise<FichierDossier[]> {
 
 /** Date de modification du fichier d'une cave (null s'il n'existe pas). */
 export async function infoFichier(nomCave: string): Promise<FichierDossier | null> {
+  if (natif) return N.info(nomFichierCave(nomCave), nomCave)
   try {
     const f = await (await (await dossierDb()).getFileHandle(nomFichierCave(nomCave))).getFile()
     return { nom: nomCave, taille: f.size, modifie: f.lastModified }
@@ -126,12 +138,14 @@ export async function infoFichier(nomCave: string): Promise<FichierDossier | nul
 }
 
 export async function lireFichier(nomCave: string): Promise<Uint8Array> {
+  if (natif) return N.lire(nomFichierCave(nomCave))
   const f = await (await (await dossierDb()).getFileHandle(nomFichierCave(nomCave))).getFile()
   return new Uint8Array(await f.arrayBuffer())
 }
 
 /** Écrit (ou remplace) le fichier d'une cave. Retourne sa nouvelle date de modification. */
 export async function ecrireFichier(nomCave: string, octets: Uint8Array): Promise<number> {
+  if (natif) return N.ecrire(nomFichierCave(nomCave), octets)
   const poignee = await (await dossierDb()).getFileHandle(nomFichierCave(nomCave), { create: true })
   const flux = await poignee.createWritable()
   await flux.write(octets as BlobPart)
@@ -140,6 +154,7 @@ export async function ecrireFichier(nomCave: string, octets: Uint8Array): Promis
 }
 
 export async function supprimerFichier(nomCave: string): Promise<void> {
+  if (natif) return N.supprimer(nomFichierCave(nomCave))
   try {
     await (await dossierDb()).removeEntry(nomFichierCave(nomCave))
   } catch {

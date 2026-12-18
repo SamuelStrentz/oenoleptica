@@ -5,9 +5,10 @@ import App from './App.vue'
 import { router } from './router'
 import './styles/main.css'
 import { installerOndes } from './utils/ondes'
+import { natif } from './services/plateforme'
 
 createApp(App).use(createPinia()).use(router).mount('#app')
 installerOndes()
 
-// Service worker : appli disponible hors ligne et mise à jour automatique
-registerSW({ immediate: true })
+// Service worker (PWA seulement) : appli disponible hors ligne et mise à jour automatique
+if (!natif) registerSW({ immediate: true })

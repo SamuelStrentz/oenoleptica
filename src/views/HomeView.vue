@@ -172,7 +172,7 @@ onMounted(async () => {
 
     <div v-else class="premier">
       <p>Ta cave est vide.<br />Touche le <strong>+</strong> pour ajouter ta première bouteille.</p>
-      <p class="astuce">Astuce : reste appuyé sur le + et glisse pour les autres actions.</p>
+      <p class="astuce">Astuce : glisse vers la gauche pour les vignerons, vers la droite pour ton profil.</p>
       <span class="fleche" aria-hidden="true">↓</span>
     </div>
 

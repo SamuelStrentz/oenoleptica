@@ -24,8 +24,8 @@
   --serif: 'Noto Serif', 'Source Serif Pro', Georgia, serif;
   --sans: Roboto, 'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --haut-sur: env(safe-area-inset-top, 0px);
-  --bas-sur: env(safe-area-inset-bottom, 0px);
+  --haut-sur: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --bas-sur: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 
   color-scheme: light;
 }
@@ -367,4 +367,10 @@ p.vide {
 .vins button > .onde,
 .caves li button > .onde {
   background: var(--accent);
+}
+
+/* Le glissement horizontal sert à changer d'écran : pas de « retour » du navigateur */
+html,
+body {
+  overscroll-behavior-x: none;
 }

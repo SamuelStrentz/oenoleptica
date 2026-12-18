@@ -6,12 +6,14 @@ import AppFab from '@/components/AppFab.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import BandeauDossier from '@/components/BandeauDossier.vue'
 import { useDossierStore } from '@/stores/dossier'
+import { useGlisserEcrans } from '@/composables/useGlisserEcrans'
 
 const icone = `${import.meta.env.BASE_URL}icons/icon.svg`
 const store = useCaveStore()
 const dossier = useDossierStore()
 const router = useRouter()
 const route = useRoute()
+const { sens } = useGlisserEcrans()
 
 /** Retire l'écran de lancement (index.html), après un court temps de présence. */
 function finLancement() {
@@ -43,7 +45,7 @@ onMounted(async () => {
   <template v-else>
     <BandeauDossier />
     <RouterView v-slot="{ Component }">
-      <Transition name="page" mode="out-in">
+      <Transition :name="sens ? `glisse-${sens}` : 'page'" mode="out-in">
         <component :is="Component" />
       </Transition>
     </RouterView>
@@ -84,5 +86,22 @@ onMounted(async () => {
 }
 .page-leave-to {
   opacity: 0;
+}
+/* Changement d'écran par glissement : la page suit le sens du doigt */
+.glisse-gauche-enter-active,
+.glisse-gauche-leave-active,
+.glisse-droite-enter-active,
+.glisse-droite-leave-active {
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.glisse-gauche-enter-from,
+.glisse-droite-leave-to {
+  opacity: 0;
+  transform: translateX(40px);
+}
+.glisse-gauche-leave-to,
+.glisse-droite-enter-from {
+  opacity: 0;
+  transform: translateX(-40px);
 }
 </style>
