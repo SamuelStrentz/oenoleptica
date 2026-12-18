@@ -4,7 +4,7 @@
  * lue dans package.json et signature. Le dossier android/ n'est jamais
  * versionné : il est recréé à chaque compilation.
  */
-import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const ANDROID = 'android'
@@ -17,7 +17,8 @@ const FOND = '#4A1325'
 function modifier(fichier, remplacements) {
   let s = readFileSync(fichier, 'utf8')
   for (const [avant, apres] of remplacements) {
-    if (!s.includes(avant)) throw new Error(`${fichier} : motif introuvable « ${avant.slice(0, 60)} »`)
+    const trouve = typeof avant === 'string' ? s.includes(avant) : avant.test(s)
+    if (!trouve) throw new Error(`${fichier} : motif introuvable « ${String(avant).slice(0, 60)} »`)
     s = s.replace(avant, apres)
   }
   writeFileSync(fichier, s)
@@ -54,7 +55,8 @@ modifier(join(APP, 'build.gradle'), [
         }
     }
     buildTypes {`],
-  ['            minifyEnabled false', `            minifyEnabled false
+  // pas de réduction du code (R8) : elle pourrait retirer le plugin natif
+  [/minifyEnabled (true|false)/, `minifyEnabled false
             signingConfig signingConfigs.release`],
   ['dependencies {', `dependencies {
     implementation "androidx.documentfile:documentfile:1.0.1"`],
@@ -69,7 +71,24 @@ for (const d of readdirSync(RES)) {
     for (const f of readdirSync(join(RES, d))) if (f === 'splash.png') rmSync(join(RES, d, f))
   }
 }
-cpSync('natif/res', RES, { recursive: true })
+// icônes reprises de la PWA (public/icons) ; Android les réduit selon l'écran
+mkdirSync(join(RES, 'mipmap-xxxhdpi'), { recursive: true })
+mkdirSync(join(RES, 'drawable-nodpi'), { recursive: true })
+cpSync('public/icons/icon-512.png', join(RES, 'mipmap-xxxhdpi/ic_launcher.png'))
+cpSync('public/icons/icon-512.png', join(RES, 'mipmap-xxxhdpi/ic_launcher_round.png'))
+cpSync('public/icons/icon-maskable-512.png', join(RES, 'drawable-nodpi/icone_pleine.png'))
+cpSync('public/icons/icon-512.png', join(RES, 'drawable-nodpi/logo_lancement.png'))
+// premier plan de l'icône adaptative : l'icône pleine, réduite pour rester dans la zone visible
+for (const f of readdirSync(join(RES, 'drawable-v24'))) if (f.startsWith('ic_launcher_foreground')) rmSync(join(RES, 'drawable-v24', f))
+writeFileSync(join(RES, 'drawable/ic_launcher_foreground.xml'), `<?xml version="1.0" encoding="utf-8"?>
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/icone_pleine"
+    android:inset="9%" />
+`)
+for (const v of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
+  const f = join(RES, 'mipmap-anydpi-v26', v)
+  if (existsSync(f)) writeFileSync(f, readFileSync(f, 'utf8').replace('@mipmap/ic_launcher_foreground', '@drawable/ic_launcher_foreground'))
+}
 writeFileSync(join(RES, 'values/ic_launcher_background.xml'), `<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">${FOND}</color>
