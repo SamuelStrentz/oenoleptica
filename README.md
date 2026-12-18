@@ -102,8 +102,8 @@ npm run build      # vérification des types + build dans dist/
 - **Statistiques** (onglet de l'accueil) : bouteilles en cave par couleur, appellation, département, et
   maturité d'après la fenêtre de garde du moteur de profil.
 - Police de l'écran de lancement : Cormorant Garamond (licence OFL, `public/fonts/OFL.txt`).
-- **Navigation** : glisser vers la gauche depuis l'accueil ouvre les Vignerons, vers la droite le Profil (et
-  l'inverse pour revenir). Le + vert ouvre des bulles : Ajouter un vin, Dégustation (et Vigneron sur l'écran
+- **Navigation** : les Vignerons sont à gauche de l'accueil (glisser vers la droite), le Profil à droite
+  (glisser vers la gauche). Le + vert ouvre des bulles : Ajouter un vin, Dégustation (et Vigneron sur l'écran
   des vignerons).
 - **Photo d'étiquette** (icône appareil photo dans « Ajouter une bouteille ») : la photo est réduite, passée en
   niveaux de gris puis lue par Tesseract **sur le téléphone** (aucune image envoyée). Le moteur (≈ 5 Mo) se

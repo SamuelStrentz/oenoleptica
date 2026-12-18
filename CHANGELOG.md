@@ -12,6 +12,14 @@
 - Piste : message « Nouvelle version disponible » dans l'appli Android
 - Piste : synchronisation avec le logiciel PC
 
+## 1.0.1 — 2026-12-18 — Lot 11
+### Correctifs
+- Bandeau bordeaux sous la barre d'état et fond sous la barre de navigation, comme dans la PWA
+- Espace vide en trop au-dessus de la recherche dans l'appli Android
+- Sens des écrans : les vignerons à gauche (glisser vers la droite), le profil à droite (glisser vers la gauche)
+- Glissement entre les écrans fiable sur l'accueil : le défilement de la page ne l'interrompt plus
+- Un glissement n'ouvre plus la fiche du vin touché au passage
+
 ## 1.0.0 — 2026-12-17 — Lot 10
 ### Nouveautés
 - Œnoleptica devient une appli Android (APK, Capacitor), compilée et signée par GitHub Actions
@@ -19,7 +27,7 @@
 - Dossier local choisi une seule fois : l'autorisation d'accès n'est plus redemandée à chaque ouverture
 - Export des caves et des vignerons par le menu de partage d'Android
 - Icône et écran de lancement aux couleurs d'Œnoleptica
-- Navigation par glissement : vers la gauche depuis l'accueil pour les vignerons, vers la droite pour le profil
+- Navigation par glissement entre l'accueil, les vignerons et le profil
 - Le bouton + ouvre deux bulles, Ajouter un vin et Dégustation (plus Vigneron sur l'écran des vignerons)
 - Un tap à côté des bulles ou le bouton retour d'Android referme les bulles
 - Le menu en croix par appui long sur le bouton + est remplacé par les bulles et le glissement

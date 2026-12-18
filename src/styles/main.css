@@ -374,3 +374,9 @@ html,
 body {
   overscroll-behavior-x: none;
 }
+
+/* Le navigateur ne garde que le défilement vertical (et le zoom) : un geste
+   horizontal n'est jamais « volé » par le défilement de la page. */
+body {
+  touch-action: pan-y pinch-zoom;
+}

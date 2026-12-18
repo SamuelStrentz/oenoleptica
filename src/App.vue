@@ -52,9 +52,32 @@ onMounted(async () => {
     <AppFab v-if="store.prete" />
   </template>
   <ToastHost />
+  <!-- Appli Android (bord à bord) : bandeau bordeaux sous la barre d'état, comme la PWA -->
+  <div class="barre-etat" aria-hidden="true" />
+  <div class="barre-navigation" aria-hidden="true" />
 </template>
 
 <style scoped>
+.barre-etat {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--haut-sur);
+  background: var(--bordeaux);
+  z-index: 200;
+  pointer-events: none;
+}
+.barre-navigation {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--bas-sur);
+  background: var(--fond);
+  z-index: 40;
+  pointer-events: none;
+}
 .demarrage {
   min-height: 100dvh;
   display: grid;

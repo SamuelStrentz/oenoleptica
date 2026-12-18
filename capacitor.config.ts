@@ -6,8 +6,9 @@ const config: CapacitorConfig = {
   appName: 'Œnoleptica',
   webDir: 'dist',
   plugins: {
-    // marges des barres système d'Android 15+ (bord à bord) : voir --haut-sur / --bas-sur
-    SystemBars: { insetsHandling: 'css', initialViewportFitValueHint: 'cover' },
+    // marges des barres système d'Android 15+ (bord à bord) : voir --haut-sur / --bas-sur ;
+    // icônes claires sur le bandeau bordeaux de la barre d'état
+    SystemBars: { insetsHandling: 'css', initialViewportFitValueHint: 'cover', style: 'DARK' },
   },
   android: {
     // l'écran de lancement de index.html suffit

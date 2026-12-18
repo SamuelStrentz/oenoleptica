@@ -172,7 +172,7 @@ onMounted(async () => {
 
     <div v-else class="premier">
       <p>Ta cave est vide.<br />Touche le <strong>+</strong> pour ajouter ta première bouteille.</p>
-      <p class="astuce">Astuce : glisse vers la gauche pour les vignerons, vers la droite pour ton profil.</p>
+      <p class="astuce">Astuce : glisse vers la droite pour les vignerons, vers la gauche pour ton profil.</p>
       <span class="fleche" aria-hidden="true">↓</span>
     </div>
 
@@ -311,10 +311,10 @@ onMounted(async () => {
 }
 .outils {
   position: sticky;
-  top: 0;
+  top: var(--haut-sur);
   z-index: 5;
   margin: 0 -16px 12px;
-  padding: calc(var(--haut-sur) + 6px) 16px 10px;
+  padding: 6px 16px 10px;
   background: linear-gradient(var(--fond) 80%, transparent);
 }
 .recherche {

@@ -1,7 +1,8 @@
 /**
  * Navigation par glissement horizontal entre les trois écrans principaux :
- *   glisser vers la gauche depuis l'accueil  -> Vignerons
- *   glisser vers la droite depuis l'accueil  -> Profil
+ * Les vignerons sont « à gauche » de l'accueil, le profil « à droite » :
+ *   glisser vers la droite depuis l'accueil  -> Vignerons
+ *   glisser vers la gauche depuis l'accueil  -> Profil
  *   glisser dans l'autre sens               -> retour à l'accueil
  * L'accueil comprend ses onglets (Historique, Statistiques).
  * Rien ne se passe si un panneau ou les bulles du bouton central sont ouverts,
@@ -12,9 +13,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { vibrer } from '@/stores/ui'
 
 const ACCUEIL = ['/', '/historique', '/statistiques']
-const DISTANCE_MIN = 70 // px
-const DUREE_MAX = 700 // ms
-const RAPPORT = 1.6 // le geste doit être nettement plus horizontal que vertical
+const DISTANCE_MIN = 60 // px
+const DUREE_MAX = 900 // ms
+const RAPPORT = 1.3 // le geste doit être plus horizontal que vertical
 const EXCLUS = 'input, textarea, select, [data-sans-glisser], .voile, .bulles, .panneau, .champ-liste'
 
 export type SensGlisse = 'gauche' | 'droite' | null
@@ -28,9 +29,9 @@ export function useGlisserEcrans() {
 
   function cible(dx: number): string | null {
     const p = route.path
-    if (ACCUEIL.includes(p)) return dx < 0 ? '/vignerons' : '/profil'
-    if (p === '/vignerons' && dx > 0) return '/'
-    if (p === '/profil' && dx < 0) return '/'
+    if (ACCUEIL.includes(p)) return dx > 0 ? '/vignerons' : '/profil'
+    if (p === '/vignerons' && dx < 0) return '/'
+    if (p === '/profil' && dx > 0) return '/'
     return null
   }
 
@@ -54,6 +55,15 @@ export function useGlisserEcrans() {
     depart = { x: t.clientX, y: t.clientY, t: performance.now() }
   }
 
+  /** Après un glissement, le « clic » qui suit (sur une vignette…) est ignoré. */
+  let ignorerClicJusqua = 0
+  function surClic(e: MouseEvent) {
+    if (performance.now() < ignorerClicJusqua) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }
+
   function surFin(e: TouchEvent) {
     if (!depart) return
     const t = e.changedTouches[0]
@@ -65,6 +75,7 @@ export function useGlisserEcrans() {
     const destination = cible(dx)
     if (!destination) return
     sens.value = dx < 0 ? 'gauche' : 'droite'
+    ignorerClicJusqua = performance.now() + 400
     vibrer(8)
     router.push(destination)
   }
@@ -72,10 +83,13 @@ export function useGlisserEcrans() {
   onMounted(() => {
     document.addEventListener('touchstart', surDebut, { passive: true })
     document.addEventListener('touchend', surFin, { passive: true })
+    document.addEventListener('touchcancel', () => (depart = null), { passive: true })
+    document.addEventListener('click', surClic, true)
   })
   onBeforeUnmount(() => {
     document.removeEventListener('touchstart', surDebut)
     document.removeEventListener('touchend', surFin)
+    document.removeEventListener('click', surClic, true)
   })
   router.afterEach(() => setTimeout(() => (sens.value = null), 400))
 
